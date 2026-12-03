@@ -180,7 +180,8 @@ Then watch **Actions → Publish npm package** and confirm the new version with
 use `npm version patch`; for compatible features, use `npm version minor`.
 Version numbers already published to npm cannot be reused.
 
-To preview without publishing, run **Actions → Publish npm package → Run workflow**.
+To preview package contents without publishing, run **Actions → Publish npm package → Run workflow**.
+This runs `npm pack --dry-run`, so it also works while the current version is already published.
 A local fallback is `npm login`, then `npm publish --access public` from a
 clean, tested checkout at the intended version. Manual login may require 2FA.
 
