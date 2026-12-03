@@ -15,7 +15,7 @@ Arguments:
 
 Options:
   --json               Output as JSON { executablePath, buildId }
-  --update             Re-install if newer build available
+  --update             Check for a newer channel or milestone build
   --install-deps       Install system dependencies (Debian/Ubuntu, needs root)
   --cache-dir <path>   Custom cache directory
   --base-url <url>     Custom download mirror URL
@@ -27,7 +27,7 @@ Options:
 
 Environment:
   GET_CHROME_VERSION       Chrome version (same as positional arg)
-  GET_CHROME_UPDATE        Set to "1" or "true" to re-install if newer
+  GET_CHROME_UPDATE        Set to "1" or "true" to check for a newer build
   GET_CHROME_INSTALL_DEPS  Set to "1" or "true" to install system deps
   GET_CHROME_CACHE_DIR     Custom cache directory
   GET_CHROME_BASE_URL      Custom download mirror URL
@@ -48,6 +48,10 @@ function getPackageVersion(): string {
   return pkg.version;
 }
 
+const envBool = (v: string | undefined): boolean => v === "1" || v === "true";
+let jsonOutput = envBool(process.env["GET_CHROME_JSON"]) ||
+  process.argv.slice(2).includes("--json");
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     args: process.argv.slice(2),
@@ -66,6 +70,8 @@ async function main(): Promise<void> {
     allowPositionals: true,
   });
 
+  jsonOutput = values.json || envBool(process.env["GET_CHROME_JSON"]);
+
   if (values.help) {
     console.log(HELP);
     return;
@@ -76,8 +82,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  const envBool = (v: string | undefined): boolean =>
-    v === "1" || v === "true";
+  if (positionals.length > 1) {
+    throw new Error("Expected at most one positional version argument");
+  }
 
   const chromeVersion =
     positionals[0] ?? process.env["GET_CHROME_VERSION"];
@@ -95,7 +102,7 @@ async function main(): Promise<void> {
     chromium: values.chromium || envBool(process.env["GET_CHROME_CHROMIUM"]),
   });
 
-  if (values.json || envBool(process.env["GET_CHROME_JSON"])) {
+  if (jsonOutput) {
     console.log(JSON.stringify(result, null, 2));
   } else {
     console.log(result.executablePath);
@@ -105,14 +112,7 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`Error: ${message}\n`);
-  if (
-    parseArgs({
-      args: process.argv.slice(2),
-      options: { json: { type: "boolean", default: false } },
-      allowPositionals: true,
-      strict: false,
-    }).values.json
-  ) {
+  if (jsonOutput) {
     console.log(JSON.stringify({ error: message }));
   }
   process.exitCode = 1;
