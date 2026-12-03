@@ -1,0 +1,44 @@
+name: Publish npm package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Check release tag
+        if: github.event_name == 'push'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node --input-type=module -e 'import assert from "node:assert/strict"; import fs from "node:fs"; const {version} = JSON.parse(fs.readFileSync("package.json", "utf8")); assert.equal(process.env.RELEASE_TAG, `v${version}`, "Tag must match package.json version");'
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - name: Preview package (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: npm publish --dry-run --access public
+      - name: Publish tagged version using npm trusted publishing
+        if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+        run: npm publish --access public

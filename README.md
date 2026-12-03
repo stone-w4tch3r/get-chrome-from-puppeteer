@@ -146,6 +146,44 @@ const result = await getChrome({
 isolated CLI/API regression tests. Tests use tiny local archive fixtures; no real
 browser downloads or privileged package installation are performed.
 
+## Publishing
+
+CI tests Linux on Node 22.12.0 and 24, plus Windows and macOS on Node 24.
+The publishing workflow runs tests and a security audit before publishing a
+matching `v<version>` tag. Manual runs of that workflow are preview-only.
+
+One-time setup in the npm package's **Settings → Trusted Publisher**:
+
+- Provider: GitHub Actions
+- Organization or user: `stone-w4tch3r`
+- Repository: `get-chrome-from-puppeteer`
+- Workflow filename: `publish.yml`
+- Environment: leave empty
+- Allowed action: enable direct `npm publish`
+
+This uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+No npm token or GitHub secret is needed. The workflow supplies Node 24 and OIDC
+permissions. Configure the trusted publisher before pushing a version tag.
+
+For this release, use a major version because Node 20 support was removed:
+
+```bash
+git pull --ff-only
+npm ci
+npm test
+npm version major
+git push origin main --follow-tags
+```
+
+Then watch **Actions → Publish npm package** and confirm the new version with
+`npm view get-chrome-from-puppeteer version`. For later compatible bug fixes,
+use `npm version patch`; for compatible features, use `npm version minor`.
+Version numbers already published to npm cannot be reused.
+
+To preview without publishing, run **Actions → Publish npm package → Run workflow**.
+A local fallback is `npm login`, then `npm publish --access public` from a
+clean, tested checkout at the intended version. Manual login may require 2FA.
+
 ## License
 
 MIT
